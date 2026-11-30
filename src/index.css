@@ -1,0 +1,205 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+    font-size: 16px;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+  :focus-visible {
+    outline: 2px solid #2c6b63;
+    outline-offset: 2px;
+  }
+  button {
+    touch-action: manipulation;
+  }
+}
+
+@layer components {
+  .label {
+    @apply font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-ink-muted;
+  }
+  .btn {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-btn px-5 text-[15px] font-medium transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-forest text-paper-card hover:bg-teal;
+  }
+  .btn-outline {
+    @apply btn border border-forest/25 text-forest hover:border-forest hover:bg-forest/5;
+  }
+  .icon-btn {
+    @apply inline-flex h-11 w-11 items-center justify-center rounded-btn text-forest transition-colors hover:bg-forest/[0.07];
+  }
+}
+
+/* --- Voice orb: one element, colour = call state, size = live audio level --- */
+.orb {
+  --lvl: 0;
+  --c1: #36847a;
+  --c2: #2e3d33;
+  --c3: #c98345;
+  position: relative;
+  width: min(62vw, 280px);
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background:
+    radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--c3) 70%, #f5f1e6) 0%, transparent 46%),
+    radial-gradient(circle at 70% 75%, var(--c1) 0%, transparent 60%),
+    radial-gradient(circle at 50% 50%, var(--c2) 0%, var(--c2) 100%);
+  box-shadow:
+    0 30px 60px -30px color-mix(in srgb, var(--c2) 70%, transparent),
+    inset 0 -18px 40px -10px rgba(0, 0, 0, 0.25),
+    inset 0 10px 30px -10px rgba(255, 255, 255, 0.25);
+  transform: scale(calc(1 + var(--lvl) * 0.12));
+  transition:
+    transform 90ms linear,
+    --c1 600ms,
+    background 600ms;
+}
+.orb::after {
+  /* Halo grows with voice level: the only glow in the app. */
+  content: '';
+  position: absolute;
+  inset: -14%;
+  border-radius: inherit;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c1) 38%, transparent) 0%, transparent 68%);
+  opacity: calc(0.35 + var(--lvl) * 0.9);
+  z-index: -1;
+  transition: opacity 120ms linear;
+}
+.orb[data-state='idle'],
+.orb[data-state='error'] {
+  --c1: #5c564a;
+  --c2: #2e3d33;
+  --c3: #c98345;
+}
+.orb[data-state='connecting'] {
+  --c1: #5c564a;
+  --c2: #2e3d33;
+  --c3: #e2d9c4;
+}
+.orb[data-state='listening'],
+.orb[data-state='hearing'] {
+  --c1: #36847a;
+  --c2: #2c6b63;
+  --c3: #e2d9c4;
+}
+.orb[data-state='thinking'] {
+  --c1: #36847a;
+  --c2: #2e3d33;
+  --c3: #c98345;
+}
+.orb[data-state='searching'] {
+  --c1: #c98345;
+  --c2: #2e3d33;
+  --c3: #f5f1e6;
+}
+.orb[data-state='speaking'] {
+  --c1: #b5552a;
+  --c2: #2e3d33;
+  --c3: #c98345;
+}
+/* Searching: a slow ring sweep says "working" without a spinner. Runs only during the search. */
+.orb-ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  border-top-color: #c98345;
+  border-right-color: rgba(201, 131, 69, 0.35);
+  animation: orb-spin 1.1s linear infinite;
+}
+/* Idle: one gentle breath so the orb reads as "alive, tap Start". Stops once a call starts. */
+.orb[data-state='idle'] {
+  animation: orb-breathe 4.5s ease-in-out infinite;
+}
+@keyframes orb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes orb-breathe {
+  50% {
+    transform: scale(1.03);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orb,
+  .orb::after {
+    transition: none;
+    animation: none !important;
+    transform: none !important;
+  }
+  .orb-ring {
+    animation: none;
+    border-color: #c98345;
+  }
+}
+
+/* --- Markdown answers --- */
+.prose-answer {
+  @apply text-[16px] leading-[1.7] text-ink;
+}
+.prose-answer p {
+  @apply my-3 first:mt-0 last:mb-0;
+}
+.prose-answer ul,
+.prose-answer ol {
+  @apply my-3 space-y-1.5 pl-5;
+}
+.prose-answer ul {
+  @apply list-disc marker:text-copper;
+}
+.prose-answer ol {
+  @apply list-decimal marker:font-mono marker:text-[13px] marker:text-ink-muted;
+}
+.prose-answer strong {
+  @apply font-semibold text-forest-deep;
+}
+.prose-answer h1,
+.prose-answer h2,
+.prose-answer h3 {
+  @apply mb-2 mt-5 font-serif text-[20px] leading-snug text-forest-deep;
+}
+.prose-answer code {
+  @apply rounded bg-paper-sand px-1 font-mono text-[13px];
+}
+.cite {
+  @apply mx-[1px] inline-flex h-[18px] min-w-[18px] -translate-y-[2px] items-center justify-center rounded-[3px] bg-forest/10 px-1 font-mono text-[10.5px] font-bold text-forest no-underline transition-colors hover:bg-forest hover:text-paper-card;
+}
+
+.caret::after {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: #b5552a;
+  animation: caret 1s steps(2) infinite;
+}
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #e2d9c4 transparent;
+}
+.pb-safe {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}

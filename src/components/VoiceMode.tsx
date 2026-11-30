@@ -1,0 +1,170 @@
+import { AnimatePresence, motion } from 'framer-motion'
+import { BookOpen, ChevronDown, Mic, MicOff, PhoneOff } from 'lucide-react'
+import { useEffect, useReducer, useRef, useState } from 'react'
+import { RealtimeVoice } from '../lib/realtime'
+import { initialVoiceState, statusLabel, voiceReducer } from '../lib/voiceState'
+
+export function VoiceMode({ indexId, onActiveChange }: { indexId: string | null; onActiveChange?: (active: boolean) => void }) {
+  const [state, dispatch] = useReducer(voiceReducer, initialVoiceState)
+  const [muted, setMuted] = useState(false)
+  const [drawer, setDrawer] = useState(true)
+  const client = useRef<RealtimeVoice | null>(null)
+  const orb = useRef<HTMLDivElement>(null)
+  const transcriptEnd = useRef<HTMLDivElement>(null)
+  const noun = indexId ? 'document' : 'book'
+  const active = !['idle', 'error'].includes(state.status)
+
+  // Braced bodies on purpose: an effect must return nothing or a cleanup function.
+  useEffect(() => {
+    onActiveChange?.(active)
+  }, [active, onActiveChange])
+
+  // Feed live audio level into the orb's --lvl at frame rate without re-rendering React.
+  useEffect(() => {
+    if (!active) {
+      orb.current?.style.setProperty('--lvl', '0')
+      return
+    }
+    let raf = 0
+    let smooth = 0
+    const tick = () => {
+      const lvl = client.current?.level() ?? 0
+      smooth += (lvl - smooth) * 0.25
+      orb.current?.style.setProperty('--lvl', smooth.toFixed(3))
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [active])
+
+  useEffect(() => () => client.current?.stop(), [])
+  // Chrome's scrollIntoView now returns a Promise; returning it from an effect crashes React.
+  useEffect(() => {
+    transcriptEnd.current?.scrollIntoView({ block: 'end' })
+  }, [state.transcript])
+
+  function start() {
+    setMuted(false)
+    client.current?.stop()
+    client.current = new RealtimeVoice(dispatch, indexId)
+    void client.current.start()
+  }
+  function end() {
+    client.current?.stop()
+    client.current = null
+  }
+  function toggleMute() {
+    const next = !muted
+    setMuted(next)
+    client.current?.setMuted(next)
+  }
+
+  const turns = state.transcript.filter((t) => t.text || !t.final)
+
+  return (
+    <div className="scroll-thin flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="mx-auto flex w-full max-w-[720px] flex-1 flex-col items-center px-4 pb-6 pt-[4vh] sm:px-6">
+        {/* Orb */}
+        <div className="relative flex w-full flex-col items-center">
+          <div className="relative grid place-items-center py-6">
+            <div ref={orb} className="orb" data-state={state.status} role="img" aria-label={`Voice assistant: ${statusLabel(state, noun)}`}>
+              {state.status === 'searching' && <span className="orb-ring" />}
+            </div>
+          </div>
+
+          <p className="mt-2 font-serif text-[26px] leading-tight text-forest-deep" aria-live="polite">
+            {muted && active ? 'Muted' : statusLabel(state, noun)}
+          </p>
+
+          {/* Search indicator: what was searched, then where in the book it landed. */}
+          <div className="mt-3 flex min-h-[36px] items-center justify-center">
+            <AnimatePresence mode="wait">
+              {state.search && (
+                <motion.div
+                  key={state.search.found ?? 'q'}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  className="inline-flex max-w-[92vw] items-center gap-2 rounded-btn border border-copper/40 bg-paper-card px-3 py-1.5 text-[13px] text-forest"
+                >
+                  <BookOpen size={14} className="shrink-0 text-copper" />
+                  <span className="truncate">
+                    {state.search.found ? (
+                      <>
+                        Found in <span className="font-mono font-bold">{state.search.found}</span>
+                      </>
+                    ) : (
+                      <>Searching “{state.search.query || `the ${noun}`}”</>
+                    )}
+                  </span>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+
+        {/* Controls */}
+        <div className="mt-4 flex w-full max-w-sm flex-col items-center gap-3">
+          {!active ? (
+            <>
+              <button className="btn-primary h-14 w-full text-[16px]" onClick={start}>
+                <Mic size={20} />
+                {state.status === 'error' ? 'Try again' : 'Start conversation'}
+              </button>
+              <p className="text-center text-[13px] leading-relaxed text-ink-muted">
+                {state.status === 'error' ? (
+                  <span className="text-terracotta" role="alert">
+                    {state.error}
+                  </span>
+                ) : (
+                  `Talk naturally. Prime looks things up in the ${noun} before it answers. Your browser will ask for the microphone.`
+                )}
+              </p>
+            </>
+          ) : (
+            <div className="flex w-full gap-3">
+              <button
+                className={`btn h-14 flex-1 border ${muted ? 'border-terracotta bg-terracotta/10 text-terracotta' : 'border-forest/25 text-forest hover:bg-forest/5'}`}
+                onClick={toggleMute}
+                disabled={state.status === 'connecting'}
+                aria-pressed={muted}
+              >
+                {muted ? <MicOff size={20} /> : <Mic size={20} />}
+                {muted ? 'Unmute' : 'Mute'}
+              </button>
+              <button className="btn h-14 flex-1 bg-terracotta text-paper-card hover:bg-[#9c4722]" onClick={end}>
+                <PhoneOff size={20} />
+                End call
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Transcript drawer */}
+        {turns.length > 0 && (
+          <section className="mt-8 w-full rounded-card border border-paper-sand bg-paper-card">
+            <button className="flex min-h-[48px] w-full items-center justify-between px-4" onClick={() => setDrawer((d) => !d)} aria-expanded={drawer}>
+              <span className="label">Live transcript</span>
+              <ChevronDown size={18} className={`text-ink-muted transition-transform ${drawer ? 'rotate-180' : ''}`} />
+            </button>
+            <AnimatePresence initial={false}>
+              {drawer && (
+                <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden">
+                  <ol className="scroll-thin max-h-[38dvh] space-y-3 overflow-y-auto border-t border-paper-sand px-4 py-4">
+                    {turns.map((t) => (
+                      <li key={t.id} className="text-[15px] leading-relaxed">
+                        <span className={`label mr-2 ${t.role === 'user' ? 'text-teal' : 'text-terracotta'}`}>{t.role === 'user' ? 'You' : 'Prime'}</span>
+                        <span className={t.text ? 'text-ink' : 'italic text-ink-muted'}>{t.text || '…'}</span>
+                      </li>
+                    ))}
+                    <div ref={transcriptEnd} />
+                  </ol>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </section>
+        )}
+      </div>
+    </div>
+  )
+}
