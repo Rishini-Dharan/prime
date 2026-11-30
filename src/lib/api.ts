@@ -20,6 +20,7 @@ export interface Health {
   author: string
   description: string
   chunk_count: number
+  sample_starters?: string[]
 }
 
 export interface ChatMessage {
@@ -91,10 +92,26 @@ export async function createRealtimeSession(indexId?: string | null) {
   return (await r.json()) as { client_secret: string; model: string }
 }
 
-export async function uploadDocument(file: File) {
+export interface DocMeta {
+  index_id: string
+  title: string
+  author: string
+  chunk_count: number
+  /** Questions generated from this document's content; may be empty. */
+  starters: string[]
+}
+
+export async function uploadDocument(file: File): Promise<DocMeta> {
   const fd = new FormData()
   fd.append('file', file)
   const r = await fetch(`${API_BASE}/api/upload`, { method: 'POST', body: fd })
   if (!r.ok) throw new Error(await errorText(r))
-  return (await r.json()) as { index_id: string; title: string; author: string; chunk_count: number }
+  return r.json()
+}
+
+/** Re-open an uploaded document from a shared link. Throws if it has expired. */
+export async function getDoc(indexId: string): Promise<DocMeta> {
+  const r = await fetch(`${API_BASE}/api/doc/${encodeURIComponent(indexId)}`)
+  if (!r.ok) throw new Error(await errorText(r))
+  return r.json()
 }

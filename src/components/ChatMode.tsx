@@ -17,8 +17,9 @@ export interface UiMessage {
   error?: string
 }
 
-// Drawn from real chapters, each verified to retrieve the right section (backend/test_rag.py).
-export const STARTERS = [
+// Sample-book starters, each verified to retrieve the right section (backend/test_rag.py).
+// The backend sends the same list in /api/health; this copy covers a slow or failed health check.
+export const SAMPLE_STARTERS = [
   'Why am I exhausted even when I eat well and exercise?',
   'What do I do on Day 4 of the Seven-Day Reset?',
   'Why does morning light matter for sleep?',
@@ -74,9 +75,11 @@ interface Props {
   setMessages: React.Dispatch<React.SetStateAction<UiMessage[]>>
   indexId: string | null
   bookTitle: string
+  /** Suggested first questions: the sample's list, or ones generated from the upload. */
+  starters: string[]
 }
 
-export function ChatMode({ messages, setMessages, indexId, bookTitle }: Props) {
+export function ChatMode({ messages, setMessages, indexId, bookTitle, starters }: Props) {
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
@@ -160,9 +163,9 @@ export function ChatMode({ messages, setMessages, indexId, bookTitle }: Props) {
               <p className="mt-3 max-w-[52ch] text-[15px] leading-relaxed text-ink-muted">
                 Every answer comes from the {noun}, with where it came from. If the {noun} doesn't cover something, Prime will say so.
               </p>
-              {!indexId && (
+              {starters.length > 0 && (
               <ul className="mt-7 grid gap-2.5 sm:grid-cols-2">
-                {STARTERS.map((s) => (
+                {starters.map((s) => (
                   <li key={s}>
                     <button
                       onClick={() => send(s)}

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ChatMode, STARTERS, type UiMessage } from '../components/ChatMode'
+import { ChatMode, SAMPLE_STARTERS as STARTERS, type UiMessage } from '../components/ChatMode'
 import { ShareModal } from '../components/ShareModal'
 
 afterEach(() => vi.restoreAllMocks())
@@ -42,9 +42,9 @@ function streamResponse(lines: object[]) {
   )
 }
 
-function Harness({ indexId = null, title = 'The Midlife Recovery Reset' }: { indexId?: string | null; title?: string }) {
+function Harness({ indexId = null, title = 'The Midlife Recovery Reset', starters = STARTERS }: { indexId?: string | null; title?: string; starters?: string[] }) {
   const [messages, setMessages] = useState<UiMessage[]>([])
-  return <ChatMode messages={messages} setMessages={setMessages} indexId={indexId} bookTitle={title} />
+  return <ChatMode messages={messages} setMessages={setMessages} indexId={indexId} bookTitle={title} starters={starters} />
 }
 
 describe('ChatMode wording', () => {
@@ -62,7 +62,7 @@ describe('ChatMode wording', () => {
         { type: 'done' },
       ]),
     )
-    render(<Harness indexId="abc" title="garden guide" />)
+    render(<Harness indexId="abc" title="garden guide" starters={[]} />)
     expect(screen.getByPlaceholderText('Ask the document…')).toBeInTheDocument()
     expect(screen.getByText('Ask the document')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: STARTERS[0] })).toBeNull()

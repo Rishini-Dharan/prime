@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { displayUrl, shareUrl } from '../lib/config'
+import { displayUrl, parseRoute, routeHash, shareUrl } from '../lib/config'
 import { createNdjsonParser } from '../lib/ndjson'
 import { linkCitations, positionLabel, sourceLabel } from '../lib/citations'
 
@@ -17,6 +17,23 @@ describe('shareUrl', () => {
     expect(shareUrl('', 'https://here/')).toBe('https://here/')
     expect(shareUrl('   ', 'https://here/')).toBe('https://here/')
     expect(shareUrl(undefined, 'https://here/')).toBe('https://here/')
+  })
+  it('carries the open document over to the short URL so a scan lands on it', () => {
+    expect(shareUrl('https://tinyurl.com/x', 'https://u.github.io/prime/#doc=abc123')).toBe('https://tinyurl.com/x#doc=abc123')
+    expect(shareUrl('https://tinyurl.com/x#old', 'https://u.github.io/prime/#sample')).toBe('https://tinyurl.com/x#sample')
+    expect(shareUrl('', 'https://u.github.io/prime/#doc=abc123')).toBe('https://u.github.io/prime/#doc=abc123')
+  })
+})
+
+describe('routes', () => {
+  it('parses and builds hash routes', () => {
+    expect(parseRoute('#doc=0123abcdef')).toEqual({ kind: 'doc', id: '0123abcdef' })
+    expect(parseRoute('#sample')).toEqual({ kind: 'sample' })
+    expect(parseRoute('')).toEqual({ kind: 'home' })
+    expect(parseRoute('#doc=x')).toEqual({ kind: 'home' }) // too short to be an id
+    expect(parseRoute('#doc=../../etc')).toEqual({ kind: 'home' })
+    expect(routeHash({ kind: 'doc', id: 'abc123' })).toBe('#doc=abc123')
+    expect(routeHash({ kind: 'home' })).toBe('')
   })
 })
 
