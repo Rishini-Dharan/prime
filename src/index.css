@@ -43,7 +43,7 @@
 
 /* --- Voice orb ---
    Colour = whose turn it is (teal: you, copper: searching, terracotta: Prime).
-   Motion = state: ripples while the mic is open, organic morph while Prime talks,
+   Motion = state: wavy rings while the mic is open or Prime talks, organic morph while Prime talks,
    and the live audio level drives size via the 'scale' property so it never fights
    the transform-based keyframes. Everything stops when the call ends. */
 .orb-stage {
@@ -115,35 +115,26 @@
   --wave: #b5552a;
 }
 
-/* Ripples: rings that leave the orb and fade. Present only while the mic is live or Prime talks. */
-.orb-wave {
+/* Wavy rings: SVG paths redrawn every frame by VoiceMode (lib/wave.ts). The SVG is 1.6x the
+   orb, so the orb's radius is 62.5 of its 200-unit viewBox and the rings sit just outside it.
+   They fade in only while the mic is live or Prime is talking. */
+.orb-waves {
   position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: 2px solid var(--wave);
-  opacity: 0;
+  inset: -30%;
+  width: 160%;
+  height: 160%;
+  overflow: visible;
   pointer-events: none;
+  stroke: var(--wave);
+  opacity: 0;
+  /* No stroke transition: a transition on a var()-driven SVG stroke can stall in Chrome and
+     leave the rings the previous colour. The opacity fade already smooths state changes. */
+  transition: opacity 400ms ease;
 }
-.orb-stage[data-state='listening'] .orb-wave {
-  animation: orb-ripple 3.2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
-}
-.orb-stage[data-state='hearing'] .orb-wave,
-.orb-stage[data-state='speaking'] .orb-wave {
-  animation: orb-ripple 1.6s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
-}
-.orb-wave:nth-child(2) {
-  animation-delay: -1.07s !important;
-}
-.orb-wave:nth-child(3) {
-  animation-delay: -2.14s !important;
-}
-.orb-stage[data-state='hearing'] .orb-wave:nth-child(2),
-.orb-stage[data-state='speaking'] .orb-wave:nth-child(2) {
-  animation-delay: -0.53s !important;
-}
-.orb-stage[data-state='hearing'] .orb-wave:nth-child(3),
-.orb-stage[data-state='speaking'] .orb-wave:nth-child(3) {
-  animation-delay: -1.07s !important;
+.orb-stage[data-state='listening'] .orb-waves,
+.orb-stage[data-state='hearing'] .orb-waves,
+.orb-stage[data-state='speaking'] .orb-waves {
+  opacity: 1;
 }
 
 /* Prime speaking: the surface morphs like a voice, independent of measured level. */
@@ -175,16 +166,6 @@
   animation: orb-spin 1.1s linear infinite;
 }
 
-@keyframes orb-ripple {
-  0% {
-    transform: scale(1);
-    opacity: 0.55;
-  }
-  100% {
-    transform: scale(1.55);
-    opacity: 0;
-  }
-}
 @keyframes orb-morph {
   0%,
   100% {
@@ -214,8 +195,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .orb,
-  .orb::after,
-  .orb-wave {
+  .orb::after {
     transition: none !important;
     animation: none !important;
     scale: 1 !important;

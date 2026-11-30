@@ -2,7 +2,15 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { BookOpen, ChevronDown, Mic, MicOff, PhoneOff } from 'lucide-react'
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { RealtimeVoice } from '../lib/realtime'
-import { initialVoiceState, statusLabel, voiceReducer } from '../lib/voiceState'
+import { initialVoiceState, statusLabel, voiceReducer, type VoiceStatus } from '../lib/voiceState'
+import { waveMotion, wavePath } from '../lib/wave'
+
+// Three wavy rings around the orb (viewBox units; the orb's own radius is 62.5).
+const RINGS = [
+  { R: 67, k: 5, speed: 1, opacity: 0.7, width: 1.6 },
+  { R: 74, k: 7, speed: -0.8, opacity: 0.45, width: 1.3 },
+  { R: 81, k: 4, speed: 0.6, opacity: 0.25, width: 1.1 },
+]
 
 export function VoiceMode({ onActiveChange }: { onActiveChange?: (active: boolean) => void }) {
   const [state, dispatch] = useReducer(voiceReducer, initialVoiceState)
@@ -15,24 +23,45 @@ export function VoiceMode({ onActiveChange }: { onActiveChange?: (active: boolea
   const followTranscript = useRef(true)
   const noun = 'book'
   const active = !['idle', 'error'].includes(state.status)
+  const shownStatus: VoiceStatus = muted && active ? 'thinking' : state.status
+  // The animation loop reads the latest status without restarting on every change.
+  const statusRef = useRef(shownStatus)
+  statusRef.current = shownStatus
+  const wavePaths = useRef<(SVGPathElement | null)[]>([])
 
   // Braced bodies on purpose: an effect must return nothing or a cleanup function.
   useEffect(() => {
     onActiveChange?.(active)
   }, [active, onActiveChange])
 
-  // Feed live audio level into the orb's --lvl at frame rate without re-rendering React.
+  // One frame loop drives both the orb's size (--lvl) and the wavy rings, straight to the DOM,
+  // so React never re-renders per frame.
   useEffect(() => {
+    const flat = (R: number) => wavePath(100, 100, R, 0, 1, 0)
     if (!active) {
       orb.current?.style.setProperty('--lvl', '0')
+      wavePaths.current.forEach((p, i) => p?.setAttribute('d', flat(RINGS[i].R)))
       return
     }
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
     let raf = 0
     let smooth = 0
-    const tick = () => {
+    let amp = 0
+    let phase = 0
+    let last = performance.now()
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000)
+      last = now
       const lvl = client.current?.level() ?? 0
       smooth += (lvl - smooth) * 0.25
       orb.current?.style.setProperty('--lvl', smooth.toFixed(3))
+      const m = waveMotion(statusRef.current, smooth)
+      amp += ((still ? 0 : m.amp) - amp) * 0.12 // ease between states instead of snapping
+      phase += m.speed * dt
+      wavePaths.current.forEach((p, i) => {
+        const r = RINGS[i]
+        p?.setAttribute('d', wavePath(100, 100, r.R, amp * (1 - i * 0.18), r.k, phase * r.speed + i * 1.9))
+      })
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
@@ -71,18 +100,30 @@ export function VoiceMode({ onActiveChange }: { onActiveChange?: (active: boolea
         {/* Orb */}
         <div className="relative flex w-full flex-col items-center">
           <div className="relative grid place-items-center py-8">
-            {/* Stage holds state + live level; ripples sit outside the orb so they aren't scaled with it. */}
+            {/* Stage holds state + live level; the wavy rings sit outside the orb so they aren't scaled with it. */}
             <div
               ref={orb}
               className="orb-stage"
-              data-state={muted && active ? 'thinking' : state.status}
+              data-state={shownStatus}
               data-testid="orb"
               role="img"
               aria-label={`Voice assistant: ${statusLabel(state, noun)}`}
             >
-              <span className="orb-wave" />
-              <span className="orb-wave" />
-              <span className="orb-wave" />
+              <svg className="orb-waves" viewBox="0 0 200 200" aria-hidden="true">
+                {RINGS.map((r, i) => (
+                  <path
+                    key={i}
+                    ref={(el) => {
+                      wavePaths.current[i] = el
+                    }}
+                    d={wavePath(100, 100, r.R, 0, 1, 0)}
+                    fill="none"
+                    strokeWidth={r.width}
+                    strokeOpacity={r.opacity}
+                    strokeLinejoin="round"
+                  />
+                ))}
+              </svg>
               <div className="orb" />
               {state.status === 'searching' && <span className="orb-ring" />}
             </div>

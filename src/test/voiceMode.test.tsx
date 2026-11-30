@@ -66,7 +66,10 @@ describe('VoiceMode', () => {
 
     await act(async () => fireEvent.click(screen.getByRole('button', { name: /start conversation/i })))
     expect(orb).toHaveAttribute('data-state', 'listening')
-    expect(orb.querySelectorAll('.orb-wave')).toHaveLength(3) // ripples present for the CSS to animate
+    // three wavy rings, each a closed SVG path the frame loop redraws
+    const rings = orb.querySelectorAll('svg.orb-waves path')
+    expect(rings).toHaveLength(3)
+    rings.forEach((p) => expect(p.getAttribute('d')).toMatch(/^M.*Z$/))
 
     server('input_audio_buffer.speech_started', { item_id: 'u1' })
     expect(orb).toHaveAttribute('data-state', 'hearing')
