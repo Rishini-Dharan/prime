@@ -10,7 +10,9 @@ export function VoiceMode({ indexId, onActiveChange }: { indexId: string | null;
   const [drawer, setDrawer] = useState(true)
   const client = useRef<RealtimeVoice | null>(null)
   const orb = useRef<HTMLDivElement>(null)
-  const transcriptEnd = useRef<HTMLDivElement>(null)
+  const transcriptList = useRef<HTMLOListElement>(null)
+  // Follow new transcript lines only while the reader is at the bottom of the transcript.
+  const followTranscript = useRef(true)
   const noun = indexId ? 'document' : 'book'
   const active = !['idle', 'error'].includes(state.status)
 
@@ -38,9 +40,11 @@ export function VoiceMode({ indexId, onActiveChange }: { indexId: string | null;
   }, [active])
 
   useEffect(() => () => client.current?.stop(), [])
-  // Chrome's scrollIntoView now returns a Promise; returning it from an effect crashes React.
+  // Scroll only the transcript box, never the page: scrollIntoView would also scroll every
+  // ancestor and drag the orb out of view on each new word.
   useEffect(() => {
-    transcriptEnd.current?.scrollIntoView({ block: 'end' })
+    const list = transcriptList.current
+    if (list && followTranscript.current) list.scrollTop = list.scrollHeight
   }, [state.transcript])
 
   function start() {
@@ -66,8 +70,20 @@ export function VoiceMode({ indexId, onActiveChange }: { indexId: string | null;
       <div className="mx-auto flex w-full max-w-[720px] flex-1 flex-col items-center px-4 pb-6 pt-[4vh] sm:px-6">
         {/* Orb */}
         <div className="relative flex w-full flex-col items-center">
-          <div className="relative grid place-items-center py-6">
-            <div ref={orb} className="orb" data-state={state.status} role="img" aria-label={`Voice assistant: ${statusLabel(state, noun)}`}>
+          <div className="relative grid place-items-center py-8">
+            {/* Stage holds state + live level; ripples sit outside the orb so they aren't scaled with it. */}
+            <div
+              ref={orb}
+              className="orb-stage"
+              data-state={muted && active ? 'thinking' : state.status}
+              data-testid="orb"
+              role="img"
+              aria-label={`Voice assistant: ${statusLabel(state, noun)}`}
+            >
+              <span className="orb-wave" />
+              <span className="orb-wave" />
+              <span className="orb-wave" />
+              <div className="orb" />
               {state.status === 'searching' && <span className="orb-ring" />}
             </div>
           </div>
@@ -150,14 +166,21 @@ export function VoiceMode({ indexId, onActiveChange }: { indexId: string | null;
             <AnimatePresence initial={false}>
               {drawer && (
                 <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden">
-                  <ol className="scroll-thin max-h-[38dvh] space-y-3 overflow-y-auto border-t border-paper-sand px-4 py-4">
+                  <ol
+                    ref={transcriptList}
+                    data-testid="transcript"
+                    onScroll={(e) => {
+                      const el = e.currentTarget
+                      followTranscript.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
+                    }}
+                    className="scroll-thin max-h-[30dvh] space-y-3 overflow-y-auto overscroll-contain border-t border-paper-sand px-4 py-4"
+                  >
                     {turns.map((t) => (
                       <li key={t.id} className="text-[15px] leading-relaxed">
                         <span className={`label mr-2 ${t.role === 'user' ? 'text-teal' : 'text-terracotta'}`}>{t.role === 'user' ? 'You' : 'Prime'}</span>
                         <span className={t.text ? 'text-ink' : 'italic text-ink-muted'}>{t.text || '…'}</span>
                       </li>
                     ))}
-                    <div ref={transcriptEnd} />
                   </ol>
                 </motion.div>
               )}

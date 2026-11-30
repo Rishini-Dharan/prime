@@ -56,4 +56,38 @@ describe('VoiceMode', () => {
     expect(screen.getByRole('button', { name: /start conversation/i })).toBeInTheDocument()
     unmount() // runs every effect cleanup; must not throw
   })
+
+  it('animates the orb per state and never scrolls the page to the transcript', async () => {
+    const pageScroll = vi.fn()
+    Element.prototype.scrollIntoView = pageScroll
+    render(<VoiceMode indexId={null} />)
+    const orb = screen.getByTestId('orb')
+    expect(orb).toHaveAttribute('data-state', 'idle')
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /start conversation/i })))
+    expect(orb).toHaveAttribute('data-state', 'listening')
+    expect(orb.querySelectorAll('.orb-wave')).toHaveLength(3) // ripples present for the CSS to animate
+
+    server('input_audio_buffer.speech_started', { item_id: 'u1' })
+    expect(orb).toHaveAttribute('data-state', 'hearing')
+    server('response.output_audio_transcript.delta', { item_id: 'a1', delta: 'First line.' })
+    server('output_audio_buffer.started')
+    expect(orb).toHaveAttribute('data-state', 'speaking')
+
+    // The transcript follows inside its own box...
+    const list = screen.getByTestId('transcript')
+    Object.defineProperty(list, 'scrollHeight', { configurable: true, value: 500 })
+    Object.defineProperty(list, 'clientHeight', { configurable: true, value: 200 })
+    server('response.output_audio_transcript.delta', { item_id: 'a1', delta: ' Second line.' })
+    expect(list.scrollTop).toBe(500)
+
+    // ...stops following once the reader scrolls up in it...
+    list.scrollTop = 100
+    fireEvent.scroll(list)
+    server('response.output_audio_transcript.delta', { item_id: 'a1', delta: ' Third line.' })
+    expect(list.scrollTop).toBe(100)
+
+    // ...and never scrolls the page (which would push the orb out of view).
+    expect(pageScroll).not.toHaveBeenCalled()
+  })
 })

@@ -145,7 +145,10 @@ export class RealtimeVoice {
       }
       return Math.sqrt(sum / this.buf.length)
     }
-    return Math.min(1, Math.max(rms(this.micAnalyser), rms(this.outAnalyser)) * 4)
+    // Speech RMS sits around 0.02–0.15; a square-root curve lifts quiet speech so the orb visibly reacts.
+    // A small noise floor keeps a quiet room from holding the orb slightly inflated.
+    const raw = Math.max(0, Math.max(rms(this.micAnalyser), rms(this.outAnalyser)) - 0.008)
+    return Math.min(1, Math.sqrt(raw * 6))
   }
 
   private fail(message: string) {
