@@ -33,7 +33,6 @@ export class RealtimeVoice {
 
   constructor(
     private dispatch: (a: VoiceAction) => void,
-    private indexId: string | null,
   ) {}
 
   async start() {
@@ -56,7 +55,7 @@ export class RealtimeVoice {
         this.ctx.createMediaStreamSource(this.mic).connect(this.micAnalyser)
       }
 
-      const { client_secret } = await createRealtimeSession(this.indexId)
+      const { client_secret } = await createRealtimeSession()
 
       const pc = (this.pc = new RTCPeerConnection())
       pc.ontrack = (ev) => {
@@ -77,11 +76,9 @@ export class RealtimeVoice {
       const dc = (this.dc = pc.createDataChannel('oai-events'))
       dc.onopen = () => {
         this.dispatch({ kind: 'connected' })
-        // Greet first so the demo starts with a voice, not silence.
-        this.send({
-          type: 'response.create',
-          response: { instructions: 'Greet the listener in one short, warm sentence and invite a question about the book. Do not search yet.' },
-        })
+        // Prime speaks first. No per-response instructions here on purpose: they would replace
+        // the session's, dropping the server-side greeting wording and the guardrails for this turn.
+        this.send({ type: 'response.create' })
       }
       dc.onmessage = (m) => this.onServerEvent(JSON.parse(m.data))
 
@@ -114,7 +111,7 @@ export class RealtimeVoice {
       }
       let output: object
       try {
-        const res = await searchBook(query, this.indexId, 4)
+        const res = await searchBook(query, 4)
         this.dispatch({ kind: 'searchResult', found: res.results[0] ? sourceLabel(res.results[0]) : null })
         output = {
           low_confidence: res.low_confidence,

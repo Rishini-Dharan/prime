@@ -36,7 +36,7 @@ describe('VoiceMode', () => {
     // Regression: an effect that implicitly returned this Promise crashed React → blank screen.
     Element.prototype.scrollIntoView = vi.fn(() => Promise.resolve()) as any
     const onActive = vi.fn()
-    const { unmount } = render(<VoiceMode indexId={null} onActiveChange={onActive} />)
+    const { unmount } = render(<VoiceMode onActiveChange={onActive} />)
 
     await act(async () => fireEvent.click(screen.getByRole('button', { name: /start conversation/i })))
     expect(onActive).toHaveBeenLastCalledWith(true)
@@ -60,7 +60,7 @@ describe('VoiceMode', () => {
   it('animates the orb per state and never scrolls the page to the transcript', async () => {
     const pageScroll = vi.fn()
     Element.prototype.scrollIntoView = pageScroll
-    render(<VoiceMode indexId={null} />)
+    render(<VoiceMode />)
     const orb = screen.getByTestId('orb')
     expect(orb).toHaveAttribute('data-state', 'idle')
 

@@ -42,9 +42,9 @@ function streamResponse(lines: object[]) {
   )
 }
 
-function Harness({ indexId = null, title = 'The Midlife Recovery Reset', starters = STARTERS }: { indexId?: string | null; title?: string; starters?: string[] }) {
+function Harness({ title = 'The Midlife Recovery Reset', starters = STARTERS }: { title?: string; starters?: string[] }) {
   const [messages, setMessages] = useState<UiMessage[]>([])
-  return <ChatMode messages={messages} setMessages={setMessages} indexId={indexId} bookTitle={title} starters={starters} />
+  return <ChatMode messages={messages} setMessages={setMessages} bookTitle={title} starters={starters} />
 }
 
 describe('ChatMode wording', () => {
@@ -53,28 +53,8 @@ describe('ChatMode wording', () => {
     expect(screen.getByPlaceholderText('Ask the book…')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: STARTERS[0] })).toBeInTheDocument()
   })
-
-  it('talks about "the document" and hides book-specific starters for uploads', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      streamResponse([
-        { type: 'sources', low_confidence: false, sources: [{ chunk_id: 1, chapter_num: 2, chapter_title: 'Pests', section: 'Body', location: 'x', position_pct: 90, page: 4, score: 0.7, text: 'Aphids dislike garlic spray.' }] },
-        { type: 'delta', text: 'Use garlic spray [1].' },
-        { type: 'done' },
-      ]),
-    )
-    render(<Harness indexId="abc" title="garden guide" starters={[]} />)
-    expect(screen.getByPlaceholderText('Ask the document…')).toBeInTheDocument()
-    expect(screen.getByText('Ask the document')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: STARTERS[0] })).toBeNull()
-
-    fireEvent.change(screen.getByLabelText('Ask a question about the document'), { target: { value: 'aphids?' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-    await waitFor(() => expect(screen.getByText('Sources from the document')).toBeInTheDocument())
-    fireEvent.click(screen.getByText('Sources from the document'))
-    await waitFor(() => expect(screen.getByText('Page 4')).toBeInTheDocument())
-    expect(screen.getByText('Ch. 2 · p. 4')).toBeInTheDocument()
-  })
 })
+
 
 describe('ChatMode', () => {
   it('streams an answer from a starter chip, links citations, and reveals sources', async () => {

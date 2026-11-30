@@ -73,21 +73,19 @@ function AssistantMessage({ m, noun }: { m: UiMessage; noun: string }) {
 interface Props {
   messages: UiMessage[]
   setMessages: React.Dispatch<React.SetStateAction<UiMessage[]>>
-  indexId: string | null
   bookTitle: string
   /** Suggested first questions: the sample's list, or ones generated from the upload. */
   starters: string[]
 }
 
-export function ChatMode({ messages, setMessages, indexId, bookTitle, starters }: Props) {
+export function ChatMode({ messages, setMessages, bookTitle, starters }: Props) {
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
   const taRef = useRef<HTMLTextAreaElement>(null)
   const stickRef = useRef(true)
-  // Uploaded files are 'documents'; the built-in title is 'the book'.
-  const noun = indexId ? 'document' : 'book'
+  const noun = 'book'
 
   // Follow the stream only while the reader is at the bottom; don't yank them back if they scrolled up.
   useEffect(() => {
@@ -124,7 +122,7 @@ export function ChatMode({ messages, setMessages, indexId, bookTitle, starters }
           else if (e.type === 'delta') patch((m) => ({ content: m.content + e.text }))
           else if (e.type === 'error') patch({ error: e.message })
         },
-        { indexId, signal: ctl.signal },
+        { signal: ctl.signal },
       )
     } catch (err) {
       if ((err as Error).name !== 'AbortError')

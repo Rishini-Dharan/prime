@@ -4,7 +4,7 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { RealtimeVoice } from '../lib/realtime'
 import { initialVoiceState, statusLabel, voiceReducer } from '../lib/voiceState'
 
-export function VoiceMode({ indexId, onActiveChange }: { indexId: string | null; onActiveChange?: (active: boolean) => void }) {
+export function VoiceMode({ onActiveChange }: { onActiveChange?: (active: boolean) => void }) {
   const [state, dispatch] = useReducer(voiceReducer, initialVoiceState)
   const [muted, setMuted] = useState(false)
   const [drawer, setDrawer] = useState(true)
@@ -13,7 +13,7 @@ export function VoiceMode({ indexId, onActiveChange }: { indexId: string | null;
   const transcriptList = useRef<HTMLOListElement>(null)
   // Follow new transcript lines only while the reader is at the bottom of the transcript.
   const followTranscript = useRef(true)
-  const noun = indexId ? 'document' : 'book'
+  const noun = 'book'
   const active = !['idle', 'error'].includes(state.status)
 
   // Braced bodies on purpose: an effect must return nothing or a cleanup function.
@@ -50,7 +50,7 @@ export function VoiceMode({ indexId, onActiveChange }: { indexId: string | null;
   function start() {
     setMuted(false)
     client.current?.stop()
-    client.current = new RealtimeVoice(dispatch, indexId)
+    client.current = new RealtimeVoice(dispatch)
     void client.current.start()
   }
   function end() {
