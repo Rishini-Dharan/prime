@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { displayUrl, shareUrl } from '../lib/config'
 import { createNdjsonParser } from '../lib/ndjson'
+import { ClonePlayer, speakable, splitLong, takeSentences } from '../lib/clonePlayer'
 import { linkCitations, positionLabel, sourceLabel } from '../lib/citations'
 
 describe('displayUrl', () => {
@@ -61,5 +62,73 @@ describe('positionLabel', () => {
     expect(positionLabel({ page: 14, position_pct: 40 })).toBe('Page 14')
     expect(positionLabel({ page: null, position_pct: 68 })).toBe('68% in')
     expect(positionLabel({ position_pct: 5 })).toBe('5% in')
+  })
+})
+
+describe('cloned voice text chunking', () => {
+  it('splits whole sentences and keeps the unfinished tail', () => {
+    const [done, rest] = takeSentences('Morning light sets your clock for the day. It helps you sleep later. And', 12)
+    expect(done).toEqual(['Morning light sets your clock for the day.', 'It helps you sleep later.'])
+    expect(rest).toBe('And')
+  })
+  it('merges short sentences so each request is a natural phrase', () => {
+    const [done] = takeSentences('Sure. Day four is about breathing space and rest. ', 40)
+    expect(done).toEqual(['Sure. Day four is about breathing space and rest.'])
+  })
+  it('does not read citations or markdown aloud', () => {
+    expect(speakable('**Get light** early [1][2].')).toBe('Get light early.')
+  })
+})
+
+describe('ClonePlayer request limit', () => {
+  it('keeps at most two sentence requests in flight', async () => {
+    let live = 0
+    let peak = 0
+    const fetcher = async () => {
+      live++
+      peak = Math.max(peak, live)
+      await new Promise((r) => setTimeout(r, 5))
+      live--
+      return new ArrayBuffer(8)
+    }
+    const ctx = {
+      decodeAudioData: async () => ({}) as AudioBuffer,
+      createBufferSource: () => {
+        const src = { buffer: null, connect() {}, onended: null as null | (() => void), start() { setTimeout(() => src.onended?.(), 0) } }
+        return src
+      },
+    } as unknown as AudioContext
+    let stopped = false
+    const p = new ClonePlayer(ctx, {} as AudioNode, fetcher, { started() {}, stopped: () => { stopped = true }, failed() {} })
+    p.push('First sentence is here. Second sentence is here too. Third one follows now. Fourth closes it. ')
+    p.finish()
+    await vi.waitFor(() => expect(stopped).toBe(true), { timeout: 2000 })
+    expect(peak).toBe(2)
+  })
+})
+
+describe('first piece splits at a clause', () => {
+  it('breaks at a comma only when asked', () => {
+    expect(takeSentences('Sure thing, morning light resets your body clock', 12, true)).toEqual([['Sure thing,'], 'morning light resets your body clock'])
+    expect(takeSentences('Sure thing, morning light resets your body clock', 12)).toEqual([[], 'Sure thing, morning light resets your body clock'])
+    expect(takeSentences('Hi, I am Prime. Ask me', 12, true)[0]).toEqual(['Hi, I am Prime.'])
+  })
+})
+
+describe('splitLong', () => {
+  it('keeps short sentences whole and halves long ones at a comma', () => {
+    expect(splitLong('Short and sweet.')).toEqual(['Short and sweet.'])
+    const long = 'Add two or three one-minute breath pauses, and during them, notice your jaw, breath, pace, and reactivity, while continuing the earlier anchors.'
+    const parts = splitLong(long)
+    expect(parts.length).toBeGreaterThan(1)
+    expect(parts.join(' ')).toBe(long)
+    parts.forEach((p) => expect(p.length).toBeLessThanOrEqual(120))
+  })
+})
+
+describe('sentence ends in other scripts', () => {
+  it('splits Hindi at the danda and Chinese at full-width stops', () => {
+    expect(takeSentences('Day 4 का फोकस है breathing space बनाना। दिन में दो या तीन', 12)[0]).toEqual(['Day 4 का फोकस है breathing space बनाना।'])
+    expect(takeSentences('早晨的光线帮助你更好地入睡。然后', 5)[0]).toEqual(['早晨的光线帮助你更好地入睡。'])
   })
 })

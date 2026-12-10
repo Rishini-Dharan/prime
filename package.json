@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@elevenlabs/client": "^1.40.1",
     "framer-motion": "11.15.0",
     "lucide-react": "0.468.0",
     "qrcode.react": "4.2.0",

@@ -17,7 +17,7 @@ afterEach(() => vi.restoreAllMocks())
 
 describe('App (single book)', () => {
   it('opens straight on the book in voice mode, with no upload anywhere', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json(HEALTH))
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json(HEALTH))
     render(<App />)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Server Online' })).toBeInTheDocument())
     expect(screen.getAllByText('The Midlife Recovery Reset').length).toBeGreaterThan(0)
@@ -28,7 +28,7 @@ describe('App (single book)', () => {
   })
 
   it('text chat offers the book starters from the server', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json(HEALTH))
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json(HEALTH))
     render(<App />)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Server Online' })).toBeInTheDocument())
     await act(async () => fireEvent.click(screen.getByRole('tab', { name: /Text chat/ })))

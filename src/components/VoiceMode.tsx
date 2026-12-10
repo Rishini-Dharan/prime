@@ -1,6 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { BookOpen, ChevronDown, Mic, MicOff, PhoneOff } from 'lucide-react'
+import { BookOpen, ChevronDown, Mic, MicOff, PhoneOff, Square } from 'lucide-react'
 import { useEffect, useReducer, useRef, useState } from 'react'
+import { voiceStatus } from '../lib/api'
+import { ElevenVoice } from '../lib/elevenVoice'
 import { RealtimeVoice } from '../lib/realtime'
 import { initialVoiceState, statusLabel, voiceReducer, type VoiceStatus } from '../lib/voiceState'
 import { waveMotion, wavePath } from '../lib/wave'
@@ -16,7 +18,7 @@ export function VoiceMode({ onActiveChange }: { onActiveChange?: (active: boolea
   const [state, dispatch] = useReducer(voiceReducer, initialVoiceState)
   const [muted, setMuted] = useState(false)
   const [drawer, setDrawer] = useState(true)
-  const client = useRef<RealtimeVoice | null>(null)
+  const client = useRef<RealtimeVoice | ElevenVoice | null>(null)
   const orb = useRef<HTMLDivElement>(null)
   const transcriptList = useRef<HTMLOListElement>(null)
   // Follow new transcript lines only while the reader is at the bottom of the transcript.
@@ -69,6 +71,13 @@ export function VoiceMode({ onActiveChange }: { onActiveChange?: (active: boolea
   }, [active])
 
   useEffect(() => () => client.current?.stop(), [])
+  // Wake the cloned-voice server as soon as voice mode opens: it can take a minute to boot,
+  // and until it answers the call quietly uses the standard voice.
+  useEffect(() => {
+    // Wake the voice server, and warm two backend copies (the clone player keeps two requests in flight).
+    voiceStatus().catch(() => {})
+    voiceStatus().catch(() => {})
+  }, [])
   // Scroll only the transcript box, never the page: scrollIntoView would also scroll every
   // ancestor and drag the orb out of view on each new word.
   useEffect(() => {
@@ -79,7 +88,9 @@ export function VoiceMode({ onActiveChange }: { onActiveChange?: (active: boolea
   function start() {
     setMuted(false)
     client.current?.stop()
-    client.current = new RealtimeVoice(dispatch)
+    // Test path: ?voice=eleven runs the call on ElevenLabs Agents instead of OpenAI Realtime.
+    const eleven = new URLSearchParams(window.location.search).get('voice') === 'eleven'
+    client.current = eleven ? new ElevenVoice(dispatch) : new RealtimeVoice(dispatch)
     void client.current.start()
   }
   function end() {
@@ -132,6 +143,13 @@ export function VoiceMode({ onActiveChange }: { onActiveChange?: (active: boolea
           <p className="mt-2 font-serif text-[26px] leading-tight text-forest-deep" aria-live="polite">
             {muted && active ? 'Muted' : statusLabel(state, noun)}
           </p>
+          {/* Cloned voice holds the mic closed while Prime speaks, so interrupting is a tap. */}
+          {state.status === 'speaking' && client.current?.cloned && (
+            <button className="btn mt-2 min-h-[40px] border border-forest/25 px-3 text-[14px] text-forest hover:bg-forest/5" onClick={() => client.current?.interrupt()}>
+              <Square size={14} />
+              Stop speaking
+            </button>
+          )}
 
           {/* Search indicator: what was searched, then where in the book it landed. */}
           <div className="mt-3 flex min-h-[36px] items-center justify-center">

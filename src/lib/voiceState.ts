@@ -76,10 +76,12 @@ function serverEvent(s: VoiceState, e: { type: string; [k: string]: any }): Voic
       }
       return { ...s, status: 'searching', search: { query, found: null } }
     }
+    case 'response.output_text.delta': // cloned voice: OpenAI sends text, the page speaks it
     case 'response.output_audio_transcript.delta':
       return { ...s, transcript: upsert(s.transcript, e.item_id, 'assistant', (t) => ({ text: t.text + (e.delta || '') })) }
     case 'response.output_audio_transcript.done':
-      return { ...s, transcript: upsert(s.transcript, e.item_id, 'assistant', () => ({ text: e.transcript ?? '', final: true })) }
+    case 'response.output_text.done':
+      return { ...s, transcript: upsert(s.transcript, e.item_id, 'assistant', () => ({ text: e.transcript ?? e.text ?? '', final: true })) }
     case 'output_audio_buffer.started':
       return { ...s, status: 'speaking', search: null }
     case 'output_audio_buffer.stopped':

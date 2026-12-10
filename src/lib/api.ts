@@ -85,5 +85,31 @@ export async function createRealtimeSession() {
     body: '{}',
   })
   if (!r.ok) throw new Error(await errorText(r))
-  return (await r.json()) as { client_secret: string; model: string }
+  return (await r.json()) as { client_secret: string; model: string; voice?: 'openai' | 'clone'; tts_token?: string | null }
+}
+
+/** Wakes the cloned-voice server if it's asleep, so it's ready by the time the user taps Start. */
+export async function voiceStatus() {
+  const r = await fetch(`${API_BASE}/api/voice/status`, { method: 'POST' })
+  if (!r.ok) throw new Error(await errorText(r))
+  return (await r.json()) as { provider: 'openai' | 'clone'; ready: boolean; server: string }
+}
+
+/** One sentence of Prime's answer, spoken in the cloned voice (WAV bytes). */
+export async function speak(text: string, token: string, signal?: AbortSignal) {
+  const r = await fetch(`${API_BASE}/api/tts`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: text.slice(0, 600), token }),
+    signal,
+  })
+  if (!r.ok) throw new Error(await errorText(r))
+  return r.arrayBuffer()
+}
+
+/** A one-call token for the ElevenLabs voice agent (test path). The API key stays on the server. */
+export async function createElevenSession() {
+  const r = await fetch(`${API_BASE}/api/eleven/session`, { method: 'POST' })
+  if (!r.ok) throw new Error(await errorText(r))
+  return (await r.json()) as { conversation_token: string }
 }
