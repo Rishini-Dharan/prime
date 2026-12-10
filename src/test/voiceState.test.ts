@@ -64,4 +64,15 @@ describe('voiceReducer', () => {
     s = run([{ kind: 'connecting' }, { kind: 'connected' }, { kind: 'ended' }])
     expect(voiceReducer(s, ev('input_audio_buffer.speech_started', { item_id: 'x' })).status).toBe('idle')
   })
+
+  it('starts each new call with an empty transcript', () => {
+    const s = run([
+      { kind: 'connecting' },
+      { kind: 'connected' },
+      ev('conversation.item.input_audio_transcription.completed', { item_id: 'a', transcript: 'first call' }),
+      { kind: 'ended' },
+      { kind: 'connecting' },
+    ])
+    expect(s.transcript).toEqual([])
+  })
 })

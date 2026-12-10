@@ -41,7 +41,8 @@ function upsert(list: Turn[], id: string, role: Turn['role'], patch: (t: Turn) =
 export function voiceReducer(s: VoiceState, a: VoiceAction): VoiceState {
   switch (a.kind) {
     case 'connecting':
-      return { ...s, status: 'connecting', error: null, search: null }
+      // Every call starts fresh: a reconnect never shows (or overwrites) the previous call's lines.
+      return { ...s, status: 'connecting', error: null, search: null, transcript: [] }
     case 'connected':
       return { ...s, status: 'listening' }
     case 'ended':

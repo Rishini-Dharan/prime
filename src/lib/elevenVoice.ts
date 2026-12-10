@@ -12,6 +12,8 @@ export class ElevenVoice {
   readonly cloned = false // no "Stop speaking" button: talking over Prime interrupts it
   private conv: VoiceConversation | null = null
   private turn = 0
+  /** Unique per call, so transcript ids from one call never match another's. */
+  private readonly callId = Math.random().toString(36).slice(2, 8)
   private stopped = false
   /** Set from the moment the caller interrupts until Prime's next answer starts. */
   private silenced: 'no' | 'tail' | 'ready' = 'no'
@@ -43,7 +45,7 @@ export class ElevenVoice {
           this.server({ type: mode === 'speaking' ? 'output_audio_buffer.started' : 'output_audio_buffer.stopped' })
         },
         onMessage: (m) => {
-          const id = `el-${++this.turn}`
+          const id = `el-${this.callId}-${++this.turn}`
           if (m.role === 'user') {
             if (this.silenced === 'tail') this.silenced = 'ready'
             this.server({ type: 'conversation.item.input_audio_transcription.completed', item_id: id, transcript: m.message })
